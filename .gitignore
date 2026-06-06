@@ -2,10 +2,10 @@
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
 
-# Data
-data/raw/
-data/processed/
+# Data (CSVs too large for GitHub; run ingestion pipeline locally)
+data/
 
 # Models
 models/*.pkl
@@ -13,7 +13,10 @@ models/*.joblib
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Claude Code
 .claude/
+
 # Environment
 .env
 
