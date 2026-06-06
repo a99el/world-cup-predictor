@@ -4,12 +4,12 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# Data (CSVs too large for GitHub; run ingestion pipeline locally)
-data/
+# Data — only the large match-results CSV is excluded
+# elo_ratings_wc2026.csv (~500 KB) is committed so the app works on GitHub
+data/raw/international_results.csv
+data/processed/
 
-# Models
-models/*.pkl
-models/*.joblib
+
 
 # Jupyter
 .ipynb_checkpoints/

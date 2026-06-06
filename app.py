@@ -24,10 +24,12 @@ from src.models.explain import get_feature_names
 from src.simulation.world_cup_simulator import _make_feature_row, load_team_states
 
 # ─── Paths ────────────────────────────────────────────────────────────────────
+# All paths anchored to app.py so they resolve correctly on Streamlit Cloud.
 
-_ROOT = Path(__file__).parent
-_MODELS = _ROOT / "models"
-_REPORTS = _ROOT / "reports"
+ROOT = Path(__file__).parent
+DATA_DIR = ROOT / "data" / "raw"
+MODELS_DIR = ROOT / "models"
+REPORTS_DIR = ROOT / "reports"
 
 # ─── Page config ──────────────────────────────────────────────────────────────
 
@@ -42,38 +44,37 @@ st.set_page_config(
 
 @st.cache_resource
 def _model():
-    with open(_MODELS / "best_model.pkl", "rb") as f:
+    with open(MODELS_DIR / "best_model.pkl", "rb") as f:
         return pickle.load(f)
 
 
 @st.cache_resource
 def _explainer():
-    with open(_MODELS / "shap_explainer.pkl", "rb") as f:
+    with open(MODELS_DIR / "shap_explainer.pkl", "rb") as f:
         return pickle.load(f)
 
 
 @st.cache_data
 def _config():
-    return load_config()
+    # Pass the path explicitly so load_config doesn't have to walk up from src/
+    return load_config(ROOT / "config" / "config.yaml")
 
 
 @st.cache_data
 def _team_states():
-    cfg = _config()
-    raw = cfg["data"]["raw_dir"]
-    fname = cfg["data"]["sources"]["elo_ratings"]["filename"]
-    elo_df = pd.read_csv(_ROOT / raw / fname, parse_dates=["snapshot_date"])
-    return load_team_states(elo_df, cfg)
+    # Resolve directly from DATA_DIR — no config-driven path construction.
+    elo_df = pd.read_csv(DATA_DIR / "elo_ratings_wc2026.csv", parse_dates=["snapshot_date"])
+    return load_team_states(elo_df, _config())
 
 
 @st.cache_data
 def _sim_results():
-    return pd.read_csv(_REPORTS / "tournament_probabilities.csv")
+    return pd.read_csv(REPORTS_DIR / "tournament_probabilities.csv")
 
 
 @st.cache_data
 def _model_comparison():
-    p = _REPORTS / "model_comparison.csv"
+    p = REPORTS_DIR / "model_comparison.csv"
     return pd.read_csv(p) if p.exists() else None
 
 
@@ -418,7 +419,7 @@ the downstream Monte Carlo simulation.
             "Mean |SHAP| across 1,000 test-set matches — how much each feature "
             "shifts the predicted Home Win probability on average."
         )
-        bar_path = _REPORTS / "shap_bar.png"
+        bar_path = REPORTS_DIR / "shap_bar.png"
         if bar_path.exists():
             st.image(str(bar_path))
         else:
@@ -427,10 +428,10 @@ the downstream Monte Carlo simulation.
     with col_cm:
         st.subheader("Best Model — Confusion Matrix")
         clf_name = type(_model().named_steps["classifier"]).__name__
-        cm_path = _REPORTS / f"confusion_matrix_{clf_name.lower().replace(' ', '_')}.png"
+        cm_path = REPORTS_DIR / f"confusion_matrix_{clf_name.lower().replace(' ', '_')}.png"
         if not cm_path.exists():
             # Fallback: first available confusion matrix
-            candidates = sorted(_REPORTS.glob("confusion_matrix_*.png"))
+            candidates = sorted(REPORTS_DIR.glob("confusion_matrix_*.png"))
             cm_path = candidates[0] if candidates else None
         if cm_path and cm_path.exists():
             st.image(str(cm_path))
