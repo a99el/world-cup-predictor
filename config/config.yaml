@@ -1,0 +1,123 @@
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+
+  sources:
+    match_results:
+      url: "https://raw.githubusercontent.com/martj42/international_results/master/results.csv"
+      filename: "international_results.csv"
+    elo_ratings:
+      filename: "elo_ratings_wc2026.csv"
+
+preprocessing:
+  # Only use matches from this year onward — older data adds noise without signal
+  # for modern tournament prediction.
+  min_year: 2000
+  outcome_column: "outcome"
+  outcome_labels:
+    home_win: "H"
+    draw: "D"
+    away_win: "A"
+  # Minimum matches a team must have played to be included in training data
+  min_matches_per_team: 10
+  # Columns pulled from the Elo snapshot and prefixed home_/away_ on each match row.
+  # matches_total is included because win_rate and goal_diff_per_match need it.
+  elo_feature_columns:
+    - rating
+    - rank
+    - wins
+    - losses
+    - draws
+    - goals_for
+    - goals_against
+    - matches_total
+    - confederation
+    - is_host
+
+features:
+  # Numeric columns passed to the model. Raw count columns (wins, losses, etc.)
+  # are deliberately excluded because the derived features below already encode
+  # the same signal without scale dependency or multicollinearity.
+  numeric:
+    - elo_diff
+    - home_rating
+    - away_rating
+    - home_rank
+    - away_rank
+    - home_win_rate
+    - away_win_rate
+    - home_goal_diff_per_match
+    - away_goal_diff_per_match
+    - home_confederation_strength
+    - away_confederation_strength
+    - home_is_host
+    - away_is_host
+  categorical:
+    - home_confederation
+    - away_confederation
+  target: outcome
+
+model:
+  # Temporal split: train on matches before this year, test on this year onwards.
+  # 2018 captures two full WC cycles (2018 + 2022) in the test set.
+  temporal_split_year: 2018
+  random_state: 42
+
+  logistic_regression:
+    C: 1.0
+    max_iter: 1000
+    solver: lbfgs
+
+  random_forest:
+    n_estimators: 200
+    max_depth: 10
+    min_samples_leaf: 5
+
+  xgboost:
+    n_estimators: 200
+    max_depth: 5
+    learning_rate: 0.05
+    subsample: 0.8
+    colsample_bytree: 0.8
+
+simulation:
+  n_simulations: 10000
+  random_seed: 42
+
+  # FIFA World Cup 2026 group draw (December 5, 2025)
+  # Team names must match elo_ratings_wc2026.csv exactly.
+  # USA/Canada/Mexico are hosts (is_host=1 in their Elo snapshot).
+  groups:
+    A: [Mexico, "South Africa", "South Korea", Czechia]
+    B: [Canada, "Bosnia and Herzegovina", Qatar, Switzerland]
+    C: [Brazil, Morocco, Haiti, Scotland]
+    D: ["United States", Paraguay, Australia, Turkey]
+    E: [Germany, "Curaçao", "Ivory Coast", Ecuador]
+    F: [Netherlands, Japan, Sweden, Tunisia]
+    G: [Belgium, Egypt, Iran, "New Zealand"]
+    H: [Spain, "Cape Verde", "Saudi Arabia", Uruguay]
+    I: [France, Senegal, Iraq, Norway]
+    J: [Argentina, Algeria, Austria, Jordan]
+    K: [Portugal, "DR Congo", Uzbekistan, Colombia]
+    L: [England, Croatia, Ghana, Panama]
+
+  # Round of 32 bracket — FIFA official structure.
+  # "3rd" slots list the groups whose 3rd-placed team MAY fill this position.
+  # Exact assignment is resolved per simulation via backtracking (see simulator).
+  r32_bracket:
+    - [RA, RB]
+    - [WE, "3rd:A,B,C,D,F"]
+    - [WF, RC]
+    - [WC, RF]
+    - [WI, "3rd:C,D,F,G,H"]
+    - [RE, RI]
+    - [WA, "3rd:C,E,F,H,I"]
+    - [WL, "3rd:E,H,I,J,K"]
+    - [WD, "3rd:B,E,F,I,J"]
+    - [WG, "3rd:A,E,H,I,J"]
+    - [RK, RL]
+    - [WH, RJ]
+    - [WB, "3rd:E,F,G,I,J"]
+    - [WJ, RH]
+    - [WK, "3rd:D,E,I,J,L"]
+    - [RD, RG]

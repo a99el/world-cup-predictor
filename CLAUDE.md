@@ -9,12 +9,10 @@ The goal is to demonstrate production-grade ML engineering skills, including:
 * Data collection and processing
 * Feature engineering
 * Machine learning modeling
-* Model evaluation
-* Explainability
-* API deployment
-* MLOps best practices
+* Model evaluation and explainability
+* Interactive dashboard
 
-The project should prioritize code quality, reproducibility, and maintainability.
+The project prioritizes code quality, reproducibility, and maintainability.
 
 ---
 
@@ -28,27 +26,15 @@ The project should prioritize code quality, reproducibility, and maintainability
 * Scikit-Learn
 * XGBoost
 
-### Visualization
+### Visualization / Dashboard
 
 * Matplotlib
 * Plotly
+* Streamlit
 
 ### Explainability
 
 * SHAP
-
-### API
-
-* FastAPI
-* Uvicorn
-
-### Experiment Tracking
-
-* MLflow
-
-### Deployment
-
-* Docker
 
 ### Testing
 
@@ -58,46 +44,34 @@ The project should prioritize code quality, reproducibility, and maintainability
 
 ## Project Structure
 
+```
 world-cup-predictor/
-
-data/
-raw/
-processed/
-
-notebooks/
-01_eda.ipynb
-
-src/
-
-data/
-ingestion.py
-preprocessing.py
-
-features/
-feature_engineering.py
-
-models/
-train.py
-evaluate.py
-predict.py
-
-simulation/
-world_cup_simulator.py
-
-api/
-main.py
-
-utils/
-
-tests/
-
-models/
-
-reports/
-
-README.md
-requirements.txt
-Dockerfile
+├── app.py                        # Streamlit dashboard
+├── config/
+│   └── config.yaml
+├── data/
+│   ├── raw/
+│   └── processed/
+├── models/                       # Saved model artefacts (.pkl)
+├── notebooks/
+│   └── 01_eda.ipynb
+├── reports/                      # SHAP plots, confusion matrices
+├── src/
+│   ├── data/
+│   │   ├── ingestion.py
+│   │   └── preprocessing.py
+│   ├── features/
+│   │   └── feature_engineering.py
+│   ├── models/
+│   │   ├── train.py
+│   │   ├── evaluate.py
+│   │   └── predict.py
+│   └── simulation/
+│       └── world_cup_simulator.py
+├── tests/
+├── requirements.txt
+└── pyproject.toml
+```
 
 ---
 
@@ -122,11 +96,13 @@ All functions must include:
 
 Example:
 
+```python
 def calculate_win_rate(matches: pd.DataFrame) -> float:
-"""
-Calculate team win rate.
-"""
-...
+    """
+    Calculate team win rate.
+    """
+    ...
+```
 
 ### Rule 3
 
@@ -146,51 +122,60 @@ Use configuration files instead of hardcoded values whenever possible.
 
 Multiclass classification:
 
-* Home Win
-* Draw
-* Away Win
+* Home Win (`H`)
+* Draw (`D`)
+* Away Win (`A`)
 
-### Baseline Model
+### Models
 
-Logistic Regression
-
-### Advanced Models
-
+* Logistic Regression (baseline)
 * Random Forest
 * XGBoost
+
+### Train / Test Split
+
+**Temporal split only** — train on older matches, test on newer ones.
+Never use random splits for time-ordered match data.
+
+Default cutoff: `temporal_split_year: 2018`
 
 ### Evaluation Metrics
 
 * Accuracy
-* F1 Score
-* Log Loss
-* Confusion Matrix
+* Weighted F1 Score
+* Log Loss (primary metric for best-model selection)
+* Confusion Matrix (saved to `reports/`)
+
+### Best Model
+
+The model with the lowest log loss on the test set is saved to
+`models/best_model.pkl` using `joblib`.
 
 ### Explainability
 
-Use SHAP to explain:
-
-* Team ranking impact
-* Recent form impact
-* Historical performance impact
+Use SHAP to explain feature contributions. Plots saved to `reports/`.
 
 ---
 
 ## Feature Engineering
 
-Potential features include:
+Features used for training (all derived from point-in-time Elo snapshots):
 
-* FIFA ranking difference
-* Elo rating difference
-* Win rate in last 5 matches
-* Win rate in last 10 matches
-* Goals scored average
-* Goals conceded average
-* Head-to-head statistics
-* Home advantage
-* Tournament stage
+**Numeric:**
+* `elo_diff` — home rating minus away rating
+* `home_rating`, `away_rating` — absolute Elo ratings
+* `home_rank`, `away_rank` — Elo rank at snapshot
+* `home_win_rate`, `away_win_rate` — cumulative wins / matches
+* `home_goal_diff_per_match`, `away_goal_diff_per_match` — normalised goal diff
+* `home_confederation_strength`, `away_confederation_strength` — avg Elo of confederation
+* `home_is_host`, `away_is_host` — tournament host flag
 
-Claude should suggest additional useful features when appropriate.
+**Categorical:**
+* `home_confederation`, `away_confederation`
+
+Raw count columns (`wins`, `losses`, `goals_for`, etc.) are excluded from the
+feature matrix because the normalised derived features above already encode the
+same signal without scale dependency.
 
 ---
 
@@ -198,7 +183,7 @@ Claude should suggest additional useful features when appropriate.
 
 Implement Monte Carlo simulation.
 
-Run at least 10,000 tournament simulations.
+Run 10,000 tournament simulations.
 
 Output:
 
@@ -210,32 +195,19 @@ Store results in structured DataFrames.
 
 ---
 
-## API Requirements
+## Dashboard (app.py)
 
-Create FastAPI endpoints:
+Streamlit application with three views:
 
-GET /health
-
-POST /predict
-
-POST /simulate
-
-Responses should be typed using Pydantic models.
+1. **Match Prediction** — pick two teams, see H/D/A probabilities
+2. **Tournament Simulation** — champion / finalist / semi-finalist probabilities
+3. **SHAP Explanation** — feature importance for the current prediction
 
 ---
 
-## Testing Requirements
+## Testing
 
-Create unit tests for:
-
-* Feature engineering
-* Data preprocessing
-* Prediction pipeline
-* Tournament simulation
-
-Target:
-
-* 80%+ test coverage
+Maintain existing unit tests. Do not add new tests unless explicitly requested.
 
 ---
 
@@ -261,4 +233,3 @@ Prefer:
 * Maintainable solutions over short solutions
 
 Generate production-quality code suitable for GitHub portfolio projects.
-
